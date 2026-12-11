@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduPulse — Student Management System</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">EP</div>
+        <div>
+          <div class="brand-title">EduPulse</div>
+          <div class="brand-sub">Python + SQL Portal</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">◫</span>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-view="students">
+          <span class="nav-icon">🎓</span>
+          <span>Students</span>
+        </button>
+        <button class="nav-item" data-view="courses">
+          <span class="nav-icon">📚</span>
+          <span>Courses</span>
+        </button>
+        <button class="nav-item" data-view="departments">
+          <span class="nav-icon">🏛</span>
+          <span>Departments</span>
+        </button>
+        <button class="nav-item" data-view="enrollments">
+          <span class="nav-icon">📝</span>
+          <span>Enrollments &amp; Grades</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="db-pill">
+          <span class="dot" id="dbStatusDot"></span>
+          <span id="dbStatusText">SQL Connected</span>
+        </div>
+        <div class="tech-caption">Flask · SQLite3 · REST API</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-btn" id="menuToggle" aria-label="Toggle menu">☰</button>
+          <div>
+            <h1 id="pageTitle">Academic Overview</h1>
+            <p class="subtitle" id="pageSubtitle">Real-time student records, GPA analytics &amp; enrollments</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <a class="btn btn-secondary" id="exportCsvBtn" href="/api/export/students.csv">⬇ Export CSV</a>
+          <button class="btn btn-primary" id="quickAddStudentBtn">+ Add Student</button>
+        </div>
+      </header>
+
+      <!-- VIEW: DASHBOARD -->
+      <section class="view active" id="view-dashboard">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Department Enrollment &amp; Avg GPA</h2>
+              <span class="badge badge-neutral">SQL GROUP BY</span>
+            </div>
+            <div id="deptChart" class="dept-chart"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Top Academic Performers</h2>
+              <span class="badge badge-success">Active GPA</span>
+            </div>
+            <div id="topStudentsList" class="stack-list"></div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Status Distribution</h2>
+            </div>
+            <div id="statusSummary" class="status-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Low Attendance Alerts (&lt; 80%)</h2>
+              <span class="badge badge-warning">Attention</span>
+            </div>
+            <div id="lowAttendanceList" class="stack-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: STUDENTS -->
+      <section class="view" id="view-students">
+        <div class="card toolbar-card">
+          <div class="filters-row">
+            <input
+              type="search"
+              id="studentSearch"
+              class="input search-input"
+              placeholder="Search by roll no, name, or email..."
+            />
+            <select id="filterDept" class="input">
+              <option value="">All Departments</option>
+            </select>
+            <select id="filterSemester" class="input">
+              <option value="">All Semesters</option>
+              <option value="1">Semester 1</option>
+              <option value="2">Semester 2</option>
+              <option value="3">Semester 3</option>
+              <option value="4">Semester 4</option>
+              <option value="5">Semester 5</option>
+              <option value="6">Semester 6</option>
+              <option value="7">Semester 7</option>
+              <option value="8">Semester 8</option>
+            </select>
+            <select id="filterStatus" class="input">
+              <option value="">All Statuses</option>
+              <option value="Active">Active</option>
+              <option value="Graduated">Graduated</option>
+              <option value="On Leave">On Leave</option>
+              <option value="Suspended">Suspended</option>
+            </select>
+            <button class="btn btn-secondary" id="resetFiltersBtn">Reset</button>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-meta">
+            <span id="studentsCountLabel">0 students</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-sort="roll_number" class="sortable">Roll No</th>
+                  <th data-sort="name" class="sortable">Student</th>
+                  <th data-sort="department" class="sortable">Dept</th>
+                  <th data-sort="semester" class="sortable">Sem</th>
+                  <th data-sort="gpa" class="sortable">GPA</th>
+                  <th data-sort="status" class="sortable">Status</th>
+                  <th>Courses</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="studentsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: COURSES -->
+      <section class="view" id="view-courses">
+        <div class="section-bar">
+          <div>
+            <h2>Course Catalog</h2>
+            <p class="muted">Manage curriculum courses and credit weights</p>
+          </div>
+          <button class="btn btn-primary" id="openCourseModalBtn">+ Add Course</button>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Course Title</th>
+                  <th>Department</th>
+                  <th>Instructor</th>
+                  <th>Sem</th>
+                  <th>Credits</th>
+                  <th>Enrolled</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="coursesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: DEPARTMENTS -->
+      <section class="view" id="view-departments">
+        <div class="section-bar">
+          <div>
+            <h2>Academic Departments</h2>
+            <p class="muted">Departments normalized via foreign keys in SQL</p>
+          </div>
+          <button class="btn btn-primary" id="openDeptModalBtn">+ Add Department</button>
+        </div>
+        <div class="dept-cards-grid" id="departmentsGrid"></div>
+      </section>
+
+      <!-- VIEW: ENROLLMENTS -->
+      <section class="view" id="view-enrollments">
+        <div class="card">
+          <div class="card-header">
+            <h2>Enroll Student in Course</h2>
+          </div>
+          <form id="enrollForm" class="enroll-form">
+            <select id="enrollStudentSelect" class="input" required></select>
+            <select id="enrollCourseSelect" class="input" required></select>
+            <select id="enrollGradeSelect" class="input">
+              <option value="In Progress">In Progress</option>
+              <option value="A+">A+</option>
+              <option value="A">A</option>
+              <option value="B+">B+</option>
+              <option value="B">B</option>
+              <option value="C+">C+</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+              <option value="F">F</option>
+            </select>
+            <input
+              type="number"
+              id="enrollAttendanceInput"
+              class="input"
+              min="0"
+              max="100"
+              step="0.5"
+              value="95"
+              placeholder="Attendance %"
+              required
+            />
+            <button type="submit" class="btn btn-primary">Enroll</button>
+          </form>
+        </div>
+
+        <div class="card table-card">
+          <div class="card-header">
+            <h2>Active Enrollments &amp; Gradebook</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Course</th>
+                  <th>Credits</th>
+                  <th>Grade</th>
+                  <th>Attendance %</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="enrollmentsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: ADD/EDIT STUDENT -->
+  <div class="modal-backdrop" id="studentModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="studentModalTitle">
+      <div class="modal-header">
+        <h3 id="studentModalTitle">Add Student</h3>
+        <button class="icon-close" data-close-modal="studentModal">&times;</button>
+      </div>
+      <form id="studentForm" class="modal-body">
+        <input type="hidden" id="studentIdInput" />
+        <div class="form-grid">
+          <label class="field">
+            <span>Roll Number *</span>
+            <input type="text" id="rollNumberInput" class="input" placeholder="e.g. 2025CSE010" required />
+          </label>
+          <label class="field">
+            <span>Department *</span>
+            <select id="departmentInput" class="input" required></select>
+          </label>
+          <label class="field">
+            <span>First Name *</span>
+            <input type="text" id="firstNameInput" class="input" required />
+          </label>
+          <label class="field">
+            <span>Last Name *</span>
+            <input type="text" id="lastNameInput" class="input" required />
+          </label>
+          <label class="field">
+            <span>Email *</span>
+            <input type="email" id="emailInput" class="input" placeholder="name@edupulse.edu" required />
+          </label>
+          <label class="field">
+            <span>Phone</span>
+            <input type="text" id="phoneInput" class="input" placeholder="+91-9876543210" />
+          </label>
+          <label class="field">
+            <span>Semester (1-8) *</span>
+            <input type="number" id="semesterInput" class="input" min="1" max="8" value="1" required />
+          </label>
+          <label class="field">
+            <span>GPA (0.0 - 10.0) *</span>
+            <input type="number" id="gpaInput" class="input" min="0" max="10" step="0.01" value="8.50" required />
+          </label>
+          <label class="field">
+            <span>Status *</span>
+            <select id="statusInput" class="input" required>
+              <option value="Active">Active</option>
+              <option value="Graduated">Graduated</option>
+              <option value="On Leave">On Leave</option>
+              <option value="Suspended">Suspended</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Enrollment Date</span>
+            <input type="date" id="enrollmentDateInput" class="input" />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="studentModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveStudentBtn">Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: STUDENT TRANSCRIPT / DETAIL -->
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+      <div class="modal-header">
+        <h3 id="detailModalTitle">Student Profile</h3>
+        <button class="icon-close" data-close-modal="detailModal">&times;</button>
+      </div>
+      <div class="modal-body" id="detailModalBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD COURSE -->
+  <div class="modal-backdrop" id="courseModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="courseModalTitle">
+      <div class="modal-header">
+        <h3 id="courseModalTitle">Add Course</h3>
+        <button class="icon-close" data-close-modal="courseModal">&times;</button>
+      </div>
+      <form id="courseForm" class="modal-body">
+        <div class="form-grid">
+          <label class="field">
+            <span>Course Code *</span>
+            <input type="text" id="courseCodeInput" class="input" placeholder="e.g. CS405" required />
+          </label>
+          <label class="field">
+            <span>Department *</span>
+            <select id="courseDeptInput" class="input" required></select>
+          </label>
+          <label class="field full-span">
+            <span>Course Title *</span>
+            <input type="text" id="courseTitleInput" class="input" placeholder="e.g. Cloud Native Architectures" required />
+          </label>
+          <label class="field">
+            <span>Instructor *</span>
+            <input type="text" id="courseInstructorInput" class="input" required />
+          </label>
+          <label class="field">
+            <span>Credits (1-6) *</span>
+            <input type="number" id="courseCreditsInput" class="input" min="1" max="6" value="4" required />
+          </label>
+          <label class="field">
+            <span>Semester (1-8) *</span>
+            <input type="number" id="courseSemesterInput" class="input" min="1" max="8" value="5" required />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="courseModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Course</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD DEPARTMENT -->
+  <div class="modal-backdrop" id="deptModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deptModalTitle">
+      <div class="modal-header">
+        <h3 id="deptModalTitle">Add Department</h3>
+        <button class="icon-close" data-close-modal="deptModal">&times;</button>
+      </div>
+      <form id="deptForm" class="modal-body">
+        <div class="form-grid">
+          <label class="field">
+            <span>Department Code *</span>
+            <input type="text" id="deptCodeInput" class="input" placeholder="e.g. BIO" maxlength="10" required />
+          </label>
+          <label class="field">
+            <span>Head of Department *</span>
+            <input type="text" id="deptHodInput" class="input" placeholder="e.g. Dr. Kavita Rao" required />
+          </label>
+          <label class="field full-span">
+            <span>Department Name *</span>
+            <input type="text" id="deptNameInput" class="input" placeholder="e.g. Biotechnology" required />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="deptModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Department</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
